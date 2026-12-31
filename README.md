@@ -10,7 +10,8 @@ repository, and leaves one friendly comment that names what is missing. The temp
 list to keep up to date.
 
 > [!NOTE]
-> New. The tests run against a stand-in for GitHub, and the trial in a real repository is still to come.
+> Tried in a real public repository, on pull requests and issues. Still untried there: private repositories, pull requests from
+> forks, and the closing after 14 days. Those have only run against a stand-in for GitHub.
 
 ## What Happens
 
