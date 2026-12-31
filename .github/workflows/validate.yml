@@ -1,0 +1,40 @@
+name: Template check, the templates themselves
+
+# For the event pull_request, which has no rights to write. The files of the pull request are only read, never run.
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: The runner. A public repository keeps the default.
+        type: string
+        default: ubuntu-latest
+
+permissions: {}
+
+jobs:
+  check:
+    name: forms
+    runs-on: ${{ inputs.runs-on }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Know the commit of the checker
+        env:
+          REPOSITORY: ${{ job.workflow_repository }}
+          COMMIT: ${{ job.workflow_sha }}
+        run: |
+          [[ "$REPOSITORY" == */.github && "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::The commit of the checker is unknown."; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: checker
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: repository
+          sparse-checkout: .github
+          persist-credentials: false
+      - name: Check the templates
+        run: python3 -I checker/template_check validate repository
