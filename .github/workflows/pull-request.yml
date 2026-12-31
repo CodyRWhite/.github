@@ -2,7 +2,8 @@ name: Template check, pull request
 
 # The checker's own code comes from the commit of THIS file, which is the commit that the caller pinned. Nothing of the caller's
 # repository is checked out, and no text from outside is written into a command.
-# The caller runs on pull_request_target, so its token may write a comment: never check out or run code of the pull request here.
+# The caller runs on pull_request. A pull request from a fork then has a token that only reads: it gets the list in the summary of
+# the run instead of a comment. Not pull_request_target, which GitHub blocks on public repositories by default.
 on:
   workflow_call:
     inputs:
@@ -28,7 +29,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read # the template
-      pull-requests: write # the text and the comment
+      pull-requests: write # the text and the comment (from a fork GitHub makes this read)
     # One after the other: the last run starts after the last edit, and each run reads the text that is there at that moment.
     # `queue: max` lets all of them finish. A cancelled run could stay behind as a red check that blocks the merge.
     concurrency:

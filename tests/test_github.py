@@ -2,8 +2,10 @@
 import contextlib
 import io
 import re
+import tempfile
 import time
 import unittest
+from pathlib import Path
 
 from support import (BUG, BUG_TEXT, DEPENDABOT, FILLED, HELPER, OWN, PERSON, TEMPLATE, WithGitHub, ago)
 
@@ -92,6 +94,20 @@ class PullRequests(WithGitHub):
 
     def test_closed_gets_the_result_but_no_comment(self):
         self.assertEqual((1, []), (self.pull("", state="closed")[0], self.hub.writes))
+
+    def test_from_a_fork_there_is_a_summary_instead_of_a_comment(self):
+        other, gone, same = {"repo": {"full_name": "sam/r"}}, {"repo": None}, {"repo": {"full_name": "O/R"}}
+        for head, code in ((other, 1), (gone, 1), (same, 2), ({}, 2), (None, 2)):
+            with tempfile.TemporaryDirectory() as folder:
+                summary = Path(folder, "summary.md")
+                self.hub.failures = {("POST", "/issues/5/comments"): [(403, {}, {})]}
+                self.hub.add(5, "", kind="pull", head=head)
+                self.assertEqual(code, self.run_check("pull-request", number=5, GITHUB_STEP_SUMMARY=str(summary))[0], head)
+                self.assertIn("**What and why**", summary.read_text("utf-8"))
+
+    def test_from_a_fork_other_faults_still_count(self):
+        self.hub.failures = {("GET", "/issues/5/comments"): [(404, {}, {})]}
+        self.assertEqual(2, self.pull("", head={"repo": {"full_name": "sam/r"}})[0])
 
     def test_dry_run_writes_nothing(self):
         self.hub.add(5, "", kind="pull")
