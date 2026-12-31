@@ -43,6 +43,14 @@ def annotate(level, text):
     print(f"::{level} title=Template::{text}", flush=True)
 
 
+def summarize(text):
+    """Shows the text on the page of the run, which is all that a pull request from a fork gets."""
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if path:
+        with open(path, "a", encoding="utf-8") as file:
+            file.write(text + "\n")
+
+
 def now():
     return datetime.datetime.now(datetime.timezone.utc)
 
@@ -57,7 +65,7 @@ def moment(text):
 
 class Check:
     def __init__(self, github, repository, server, exempt, days):
-        self.github, self.exempt, self.days = github, exempt, days
+        self.github, self.repository, self.exempt, self.days = github, repository, exempt, days
         self.link = f"{server.rstrip('/')}/{repository}"
         self.new_issue = f"{self.link}/issues/new/choose"
         self._forms = None
@@ -111,17 +119,29 @@ class Check:
             raise
         problems = templates.judge_pull_request(text, templates.read_pull_request_template(template_text))
         self.report(f"Pull request {number}", problems)
-        if pull.get("state") == "open":
-            comment, _ = self.own_comment(self.github.all(f"/issues/{number}/comments"))
-            if problems:
-                link = f"{self.link}/blob/{urllib.parse.quote(branch)}/{urllib.parse.quote(template_path)}"
-                self.keep_comment(number, comment, {"state": "incomplete"}, messages.pull_request_open(problems, link))
-            elif comment:
-                self.keep_comment(number, comment, {"state": "complete"}, messages.pull_request_done())
+        link = f"{self.link}/blob/{urllib.parse.quote(branch)}/{urllib.parse.quote(template_path)}"
         if problems:
-            annotate("error", "The description isn't filled in yet. The comment on the pull request says what is missing.")
+            summarize(messages.pull_request_open(problems, link))
+        if pull.get("state") == "open":
+            try:
+                comment, _ = self.own_comment(self.github.all(f"/issues/{number}/comments"))
+                if problems:
+                    self.keep_comment(number, comment, {"state": "incomplete"}, messages.pull_request_open(problems, link))
+                elif comment:
+                    self.keep_comment(number, comment, {"state": "complete"}, messages.pull_request_done())
+            except GitHubError as error:
+                if error.status != 403 or not self.is_from_a_fork(pull):
+                    raise
+                say("No comment: GitHub gives the check no right to write on a pull request from a fork.")
+        if problems:
+            annotate("error", "The description isn't filled in yet. The summary of this run says what is missing.")
             return NOT_FILLED_IN
         return 0
+
+    def is_from_a_fork(self, pull):
+        """True only if GitHub names another repository. A fork that was deleted since has none."""
+        source = (pull.get("head") or {}).get("repo", {})
+        return source is None or bool(source.get("full_name")) and source["full_name"].lower() != self.repository.lower()
 
     @staticmethod
     def report(what, problems):

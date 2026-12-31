@@ -72,7 +72,8 @@ class Workflows(unittest.TestCase):
     def test_events(self):
         for file in ALL:
             text = file.read_text("utf-8")
-            self.assertEqual(file.name == "template-pull-request.yml", bool(re.search(r"^  pull_request_target:", text, re.MULTILINE)), file.name)
+            self.assertNotRegex(text, r"(?m)^ *-? *(pull_request_target|workflow_run)\b", file.name)
+        self.assertRegex((ROOT / "examples/workflows/template-pull-request.yml").read_text("utf-8"), r"(?m)^  pull_request:$")
         for name in ("pull-request", "issue"):
             text = (ROOT / f"examples/workflows/template-{name}.yml").read_text("utf-8")
             for event in ("opened", "edited", "reopened"):

@@ -279,7 +279,7 @@ class WithGitHub(unittest.TestCase):
             kind = mode.replace("-", "_")
             file.write_text(json.dumps(event if event is not None else {kind: {"number": number, "body": "OLD TEXT", "title": "x"}}), "utf-8")
             values = {"GITHUB_REPOSITORY": "o/r", "GITHUB_TOKEN": "t", "GITHUB_API_URL": self.address, "GITHUB_SERVER_URL": "https://github.com",
-                      "GITHUB_EVENT_PATH": str(file), "NO_PROXY": "127.0.0.1", **environment}
+                      "GITHUB_EVENT_PATH": str(file), "NO_PROXY": "127.0.0.1", "GITHUB_STEP_SUMMARY": "", **environment}
             self.waits, output = [], io.StringIO()
             with mock.patch.dict(os.environ, values), mock.patch.object(github.GitHub.__init__, "__defaults__",
                     (*github.GitHub.__init__.__defaults__[:-1], self.waits.append)), contextlib.redirect_stdout(output):
