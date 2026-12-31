@@ -1,0 +1,55 @@
+name: Template check, pull request
+
+# The checker's own code comes from the commit of THIS file, which is the commit that the caller pinned. Nothing of the caller's
+# repository is checked out, and no text from outside is written into a command.
+# The caller runs on pull_request_target, so its token may write a comment: never check out or run code of the pull request here.
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: The runner. A public repository keeps the default.
+        type: string
+        default: ubuntu-latest
+      exempt-bots:
+        description: Bot accounts that need no filled in text, with commas between them.
+        type: string
+        default: "dependabot[bot]"
+      template:
+        description: Path of the pull request template on the default branch.
+        type: string
+        default: .github/pull_request_template.md
+
+permissions: {}
+
+jobs:
+  check:
+    name: pull request
+    runs-on: ${{ inputs.runs-on }}
+    timeout-minutes: 5
+    permissions:
+      contents: read # the template
+      pull-requests: write # the text and the comment
+    # One after the other: the last run starts after the last edit, and each run reads the text that is there at that moment.
+    # `queue: max` lets all of them finish. A cancelled run could stay behind as a red check that blocks the merge.
+    concurrency:
+      group: template-check-pull-request-${{ github.event.pull_request.number }}
+      queue: max
+    steps:
+      - name: Know the commit of the checker
+        env:
+          REPOSITORY: ${{ job.workflow_repository }}
+          COMMIT: ${{ job.workflow_sha }}
+        run: |
+          [[ "$REPOSITORY" == */.github && "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::The commit of the checker is unknown."; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: checker
+          persist-credentials: false
+      - name: Check the description
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BOTS: ${{ inputs.exempt-bots }}
+          TEMPLATE: ${{ inputs.template }}
+        run: python3 -I checker/template_check pull-request --exempt-bots "$BOTS" --template "$TEMPLATE"
